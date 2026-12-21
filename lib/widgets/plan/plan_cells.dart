@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../data/plan_core.dart';
+import 'plan_badge.dart';
+
+/// A thin progress bar + value (utilisation, completion, accuracy).
+class PlanMeter extends StatelessWidget {
+  final double pct; // 0..100+
+  final String? label;
+  final double width;
+
+  /// True for scores where more is better (accuracy, on-time delivery, service
+  /// level); false for load, where a high value is the warning.
+  final bool higherIsBetter;
+  const PlanMeter(this.pct, {super.key, this.label, this.width = 96, this.higherIsBetter = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = pct.clamp(0, 100) / 100;
+    final color = higherIsBetter
+        ? (pct >= 90 ? AppColors.green : (pct >= 80 ? AppColors.amber : AppColors.red))
+        : (pct > 100 ? AppColors.red : (pct >= 90 ? AppColors.amber : AppColors.green));
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+        width: width,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: p.toDouble(),
+            minHeight: 6,
+            backgroundColor: AppColors.border,
+            valueColor: AlwaysStoppedAnimation(color),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Text(label ?? '${pct.round()}%',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text)),
+    ]);
+  }
+}
+
+/// Progress fields that are scores (high is good), as opposed to load (high is a warning).
+const _scoreKeys = {'accuracy', 'accuracyPct', 'onTimePct', 'serviceLevel'};
+
+/// The widget shown for [f] of record [r] in a table cell or detail grid.
+Widget fieldCell(FieldDef f, Rec r, {bool detail = false}) {
+  final v = f.valueOf(r);
+  final empty = v == null || (v is String && v.isEmpty);
+  if (empty) return Text('—', style: TextStyle(color: AppColors.textFaint));
+  switch (f.type) {
+    case FT.badge:
+      return Align(alignment: Alignment.centerLeft, child: PlanBadge('$v'));
+    case FT.progress:
+      return PlanMeter(dblOf(v), width: detail ? 140 : 80, higherIsBetter: _scoreKeys.contains(f.key));
+    case FT.select:
+      final t = f.optionLabel?.call('$v') ?? '$v';
+      return _two(f, r, t);
+    case FT.money:
+    case FT.number:
+    case FT.decimal:
+    case FT.percent:
+    case FT.date:
+      return Text(f.text(r), style: const TextStyle(fontWeight: FontWeight.w500));
+    default:
+      return _two(f, r, f.text(r));
+  }
+}
+
+Widget _two(FieldDef f, Rec r, String t) {
+  final sub = f.subKey == null ? null : r[f.subKey];
+  final main = Text(
+    t,
+    style: TextStyle(fontWeight: f.strong ? FontWeight.w600 : FontWeight.w500),
+    softWrap: true,
+  );
+  if (sub == null || '$sub'.isEmpty) return main;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      main,
+      Text('$sub', style: TextStyle(fontSize: 11.5, color: AppColors.textSoft)),
+    ],
+  );
+}

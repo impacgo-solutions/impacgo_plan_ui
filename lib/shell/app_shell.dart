@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/theme/breakpoints.dart';
+import '../providers/plan_providers.dart';
+import '../screens/plan_router.dart';
+import 'sidebar.dart';
+import 'topbar.dart';
+
+/// Responsive root: wide screens get the permanent 246 px sidebar + top bar;
+/// narrower ones a Drawer + compact app bar (same breakpoint as HRMS).
+class AppShell extends ConsumerWidget {
+  const AppShell({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(currentViewProvider);
+    // Page, sidebar and top bar are separate paint layers: scrolling or hovering in one never repaints the others.
+    // Own storage bucket per screen: without it every scroll view without a PageStorageKey (the sidebar included)
+    // shares one saved offset, so a new screen opened part-way down with its title hidden under the top bar.
+    final body = RepaintBoundary(
+      child: KeyedSubtree(
+        key: ValueKey(view),
+        child: PageStorage(bucket: PageStorageBucket(), child: PlanRouterView(viewId: view)),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= kSidebarBreakpoint) {
+          return Scaffold(
+            body: Row(
+              children: [
+                const SizedBox(width: 246, child: RepaintBoundary(child: PlanSidebar())),
+                Expanded(
+                  child: Column(
+                    children: [
+                      const RepaintBoundary(child: PlanTopBar(showMenuButton: false)),
+                      Expanded(child: body),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Scaffold(
+          appBar: const PlanTopBar(showMenuButton: true),
+          drawer: const Drawer(width: 260, child: PlanSidebar()),
+          body: body,
+        );
+      },
+    );
+  }
+}
