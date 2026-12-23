@@ -8,6 +8,7 @@ import '../data/plan_entities.dart';
 import '../data/plan_store.dart';
 import '../shell/plan_nav.dart';
 import '../widgets/horizontal_scroll_area.dart';
+import '../widgets/plan/header_slot.dart';
 import '../widgets/section_card.dart';
 import '../widgets/toast/toast_service.dart';
 
@@ -43,7 +44,17 @@ class RolesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      builder: (context, _) {
+        HeaderSlotScope.of(context)?.publish(this, [
+          if (store.canEdit('admin'))
+            ElevatedButton.icon(
+              key: const Key('create-role'),
+              onPressed: () => showDialog<void>(context: context, builder: (_) => _NewRoleDialog(store: store)),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Custom Role'),
+            ),
+        ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -52,18 +63,13 @@ class RolesTab extends StatelessWidget {
           children: [
             Text('Access levels: ${levels.entries.map((e) => '${e.key} = ${e.value}').join(' · ')}',
                 style: TextStyle(fontSize: 12.5, color: AppColors.textSoft)),
-            if (store.canEdit('admin'))
-            OutlinedButton.icon(
-              key: const Key('create-role'),
-              onPressed: () => showDialog<void>(context: context, builder: (_) => _NewRoleDialog(store: store)),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Custom Role'),
-            ),
+
           ],
         ),
         const SizedBox(height: 14),
         AppCard(padding: EdgeInsets.zero, child: _table()),
-      ]),
+      ]);
+      },
     );
   }
 

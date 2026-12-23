@@ -32,6 +32,7 @@ class PlanTopBar extends ConsumerWidget implements PreferredSizeWidget {
 
     void go(String id) {
       ref.read(currentViewProvider.notifier).state = id;
+      ref.read(recordPageProvider.notifier).state = null;
       Scaffold.maybeOf(context)?.closeDrawer();
     }
 

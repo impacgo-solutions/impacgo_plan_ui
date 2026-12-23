@@ -23,6 +23,7 @@ class PlanSidebar extends ConsumerWidget {
 
     void go(String id) {
       ref.read(currentViewProvider.notifier).state = id;
+      ref.read(recordPageProvider.notifier).state = null;
       Scaffold.maybeOf(context)?.closeDrawer();
     }
 
@@ -253,6 +254,7 @@ Future<void> confirmAndLogout(BuildContext context, WidgetRef ref) async {
   if (ok != true) return;
   ref.read(planStoreProvider).signOut();
   ref.read(currentViewProvider.notifier).state = 'workspace';
+  ref.read(recordPageProvider.notifier).state = null;
 }
 
 /// HRMS also offers this beside Log Out. There is no server yet, so it can
@@ -272,6 +274,7 @@ Future<void> confirmAndLogoutAllDevices(BuildContext context, WidgetRef ref) asy
   if (ok != true) return;
   ref.read(planStoreProvider).signOut();
   ref.read(currentViewProvider.notifier).state = 'workspace';
+  ref.read(recordPageProvider.notifier).state = null;
 }
 
 /// The signed-in planner's details.

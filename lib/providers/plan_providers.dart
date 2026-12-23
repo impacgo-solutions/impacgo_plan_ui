@@ -22,6 +22,15 @@ class NavIntent {
 
 final navIntentProvider = StateProvider<NavIntent?>((ref) => null);
 
+/// The record shown as a nested screen over the current one, if any.
+class RecordRef {
+  final String entity;
+  final String code;
+  const RecordRef(this.entity, this.code);
+}
+
+final recordPageProvider = StateProvider<RecordRef?>((ref) => null);
+
 /// Navigate helper usable from any widget with a [WidgetRef].
 void goTo(WidgetRef ref, String view, {String? tab, String? entity, String? code}) {
   ref.read(navIntentProvider.notifier).state = NavIntent(view, tab: tab, entity: entity, code: code);

@@ -565,6 +565,7 @@ final Map<String, EntityDef> entityDefs = withExtensions({
         label: 'Firm Plan',
         icon: Icons.lock_outline,
         primary: true,
+        approval: true,
         visible: (r) => _is(r, 'Pending Approval'),
         run: (c, r) async {
           _s(c).setStatus('mps', '${r['code']}', 'Firmed', note: 'MPS plan firmed', event: 'MPSFirmed', target: 'Make', api: ErpApi.makeCreatePlan);

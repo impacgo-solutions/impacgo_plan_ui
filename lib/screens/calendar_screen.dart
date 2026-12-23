@@ -11,7 +11,7 @@ import '../providers/plan_providers.dart';
 import '../widgets/plan/entity_form.dart';
 import '../widgets/plan/plan_page.dart';
 import '../widgets/plan/plan_tabs.dart';
-import '../widgets/plan/record_dialog.dart';
+import '../widgets/plan/record_page.dart';
 import '../widgets/section_card.dart';
 
 class _Ev {
@@ -238,7 +238,7 @@ class _MonthViewState extends State<_MonthView> {
 
   void _open(_Ev e) {
     if (e.entity != null && e.code != null) {
-      showRecordDialog(context, widget.store, entityDefs[e.entity!]!, e.code!);
+      openRecordPage(context, entityDefs[e.entity!]!, e.code!);
     }
   }
 

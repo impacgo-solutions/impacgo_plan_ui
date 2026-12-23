@@ -163,6 +163,9 @@ class TableToolbar extends StatelessWidget {
               ],
               for (final filter in filters)
                 AppFilterDropdown<String>(
+                  // HRMS wording: the filter's name sits in the box ("Status All").
+                  label: filter.options.first.startsWith('All ') ? filter.name : null,
+                  labelBuilder: (v) => v == filter.options.first && v.startsWith('All ') ? 'All' : v,
                   value: filter.value,
                   options: filter.options,
                   onChanged: filter.onChanged,

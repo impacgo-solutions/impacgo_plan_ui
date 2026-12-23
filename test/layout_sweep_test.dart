@@ -7,7 +7,7 @@ import 'package:impacgo_plan/data/plan_entities.dart';
 import 'package:impacgo_plan/providers/plan_providers.dart';
 import 'package:impacgo_plan/shell/plan_nav.dart';
 import 'package:impacgo_plan/widgets/plan/entity_form.dart';
-import 'package:impacgo_plan/widgets/plan/record_dialog.dart';
+import 'package:impacgo_plan/widgets/plan/record_page.dart';
 
 const sizes = <String, Size>{
   'phone-360': Size(360, 740),
@@ -79,7 +79,7 @@ void main() {
       for (final def in entityDefs.values) {
         final rows = store.list(def.id);
         if (rows.isNotEmpty) {
-          showRecordDialog(ctx, store, def, '${rows.first[def.codeKey]}');
+          openRecordPage(ctx, def, '${rows.first[def.codeKey]}');
           await settle(t);
           for (final tab in ['Timeline', 'Attachments', 'Comments', 'Audit Log']) {
             final f = find.text(tab);
@@ -88,7 +88,7 @@ void main() {
               await settle(t);
             }
           }
-          Navigator.of(ctx, rootNavigator: true).pop();
+          closeRecordPage(ctx);
           await settle(t);
           flush('${def.id} detail @ ${e.key}');
         }

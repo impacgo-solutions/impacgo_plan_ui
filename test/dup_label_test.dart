@@ -6,7 +6,7 @@ import 'package:impacgo_plan/app.dart';
 import 'package:impacgo_plan/data/plan_entities.dart';
 import 'package:impacgo_plan/providers/plan_providers.dart';
 import 'package:impacgo_plan/widgets/plan/entity_form.dart';
-import 'package:impacgo_plan/widgets/plan/record_dialog.dart';
+import 'package:impacgo_plan/widgets/plan/record_page.dart';
 
 void main() {
   setUpAll(() async {
@@ -27,7 +27,7 @@ void main() {
     final problems = <String>[];
 
     List<String> texts() => [
-          for (final w in t.widgetList<Text>(find.descendant(of: find.byType(Dialog), matching: find.byType(Text))))
+          for (final w in t.widgetList<Text>(find.descendant(of: find.byWidgetPredicate((w) => w is Dialog || w is RecordPage), matching: find.byType(Text))))
             if (w.data != null) w.data!.trim()
         ];
     void check(String where, {Set<String> allow = const {}}) {
@@ -36,7 +36,8 @@ void main() {
         seen[s] = (seen[s] ?? 0) + 1;
       }
       for (final e in seen.entries) {
-        if (e.value > 1 && !allow.contains(e.key) && e.key.length > 2) problems.add('$where: "${e.key}" x${e.value}');
+        // Example values inside empty boxes may repeat; labels may not.
+        if (e.value > 1 && !allow.contains(e.key) && !e.key.startsWith('e.g. ') && e.key != '--:--' && e.key.length > 2) problems.add('$where: "${e.key}" x${e.value}');
       }
     }
 
@@ -50,13 +51,13 @@ void main() {
       }
       final rows = store.list(def.id);
       if (rows.isNotEmpty) {
-        showRecordDialog(ctx, store, def, '${rows.first[def.codeKey]}');
+        openRecordPage(ctx, def, '${rows.first[def.codeKey]}');
         await t.pump(const Duration(milliseconds: 300));
         // Two fields may legitimately hold the same value (two dates, "Yes" twice);
         // only a repeated label is a defect, so values of this record are allowed.
         final values = {for (final f in def.fields) f.text(rows.first)};
-        check('${def.id} detail', allow: {'Edit', 'Delete', 'Overview', 'Timeline', ...values});
-        Navigator.of(ctx, rootNavigator: true).pop();
+        check('${def.id} detail', allow: {'Edit', 'Delete', 'Timeline', 'Not set', def.subtitleOf(rows.first), ...values});
+        closeRecordPage(ctx);
         await t.pump(const Duration(milliseconds: 300));
       }
     }

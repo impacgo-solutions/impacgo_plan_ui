@@ -149,7 +149,7 @@ class _InboxState extends State<_Inbox> {
               bordered: false,
               pageSize: 15,
               emptyMessage: widget.history ? 'No decided requests yet.' : 'Nothing is waiting for approval.',
-              onRowTap: (i) => openTodo(context, widget.store, items[i].def, '${items[i].rec[items[i].def.codeKey]}'),
+              onRowTap: (i) => openTodo(context, items[i].def, '${items[i].rec[items[i].def.codeKey]}'),
               rowDetailsTitle: (i) => items[i].def.titleOf(items[i].rec),
             ),
           ]),

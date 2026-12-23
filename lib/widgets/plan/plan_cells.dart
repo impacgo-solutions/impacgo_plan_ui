@@ -13,7 +13,10 @@ class PlanMeter extends StatelessWidget {
   /// True for scores where more is better (accuracy, on-time delivery, service
   /// level); false for load, where a high value is the warning.
   final bool higherIsBetter;
-  const PlanMeter(this.pct, {super.key, this.label, this.width = 96, this.higherIsBetter = false});
+
+  /// Lets the bar shrink where the space is narrower than [width].
+  final bool shrink;
+  const PlanMeter(this.pct, {super.key, this.label, this.width = 96, this.higherIsBetter = false, this.shrink = false});
 
   @override
   Widget build(BuildContext context) {
@@ -21,19 +24,20 @@ class PlanMeter extends StatelessWidget {
     final color = higherIsBetter
         ? (pct >= 90 ? AppColors.green : (pct >= 80 ? AppColors.amber : AppColors.red))
         : (pct > 100 ? AppColors.red : (pct >= 90 ? AppColors.amber : AppColors.green));
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(
-        width: width,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: p.toDouble(),
-            minHeight: 6,
-            backgroundColor: AppColors.border,
-            valueColor: AlwaysStoppedAnimation(color),
-          ),
+    final bar = SizedBox(
+      width: width,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          value: p.toDouble(),
+          minHeight: 6,
+          backgroundColor: AppColors.border,
+          valueColor: AlwaysStoppedAnimation(color),
         ),
       ),
+    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (shrink) Flexible(child: bar) else bar,
       const SizedBox(width: 8),
       Text(label ?? '${pct.round()}%',
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.text)),
@@ -53,7 +57,7 @@ Widget fieldCell(FieldDef f, Rec r, {bool detail = false}) {
     case FT.badge:
       return Align(alignment: Alignment.centerLeft, child: PlanBadge('$v'));
     case FT.progress:
-      return PlanMeter(dblOf(v), width: detail ? 140 : 80, higherIsBetter: _scoreKeys.contains(f.key));
+      return PlanMeter(dblOf(v), width: detail ? 140 : 80, shrink: detail, higherIsBetter: _scoreKeys.contains(f.key));
     case FT.select:
       final t = f.optionLabel?.call('$v') ?? '$v';
       return _two(f, r, t, detail);

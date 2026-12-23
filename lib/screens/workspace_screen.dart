@@ -5,6 +5,7 @@ import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../data/plan_access.dart';
 import '../data/plan_core.dart';
+import '../data/plan_entities.dart';
 import '../data/plan_store.dart';
 import '../providers/plan_providers.dart';
 import '../widgets/empty_state.dart';
@@ -180,7 +181,7 @@ class _ApprovalsCard extends ConsumerWidget {
                 return Row(children: [
                   Expanded(
                     child: InkWell(
-                      onTap: () => openTodo(context, store, i.def, '${i.rec[i.def.codeKey]}'),
+                      onTap: () => openTodo(context, i.def, '${i.rec[i.def.codeKey]}'),
                       child: info,
                     ),
                   ),
@@ -210,7 +211,7 @@ class _ShortagesCard extends ConsumerWidget {
         else
           for (final r in open)
             InkWell(
-              onTap: () => openRecord(ref, 'shortages', '${r['code']}'),
+              onTap: () => openTodo(context, entityDefs['shortages']!, '${r['code']}'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 child: Row(children: [

@@ -12,6 +12,35 @@ import '../toast/toast_service.dart';
 
 const _labelStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
 
+/// Text fields that name another record are picked from a list, as HRMS
+/// picks an employee or a branch: (form, field) -> (list, field to show).
+const _references = {
+  'resources.workCenter': ('workCenters', 'workCenter'),
+  'maintWindows.machine': ('machines', 'machine'),
+  'demandNet.period': ('mps', 'period'),
+  'roughCut.period': ('mps', 'period'),
+};
+
+/// Clock fields ('09:00'), picked rather than typed.
+const _timeKeys = {'startTime', 'endTime'};
+
+List<String>? _referenceOptions(PlanStore store, EntityDef def, FieldDef f) {
+  final ref = _references['${def.id}.${f.key}'];
+  if (ref == null) return null;
+  return {for (final r in store.list(ref.$1)) '${r[ref.$2] ?? ''}'}.where((v) => v.isNotEmpty).toList();
+}
+
+/// An example from the existing records, for an empty box.
+String? _example(PlanStore store, EntityDef def, FieldDef f) {
+  if (f.hint != null) return f.hint;
+  if (f.secret || f.type == FT.longText) return null;
+  for (final r in store.list(def.id)) {
+    final v = '${r[f.key] ?? ''}'.trim();
+    if (v.isNotEmpty && v.length <= 40) return 'e.g. $v';
+  }
+  return null;
+}
+
 bool _isNumeric(FT t) =>
     t == FT.number || t == FT.money || t == FT.decimal || t == FT.percent || t == FT.progress;
 
@@ -23,6 +52,9 @@ Future<String?> showEntityForm(
   EntityDef def, {
   Rec? existing,
   Rec? preset,
+
+  /// Only these fields (one section of a record); null shows every field.
+  Set<String>? only,
 }) async {
   final editing = existing != null;
   if (!store.canEditEntity(def.id)) {
@@ -34,18 +66,23 @@ Future<String?> showEntityForm(
     if (!editing && preset != null) ...preset,
     if (editing) ...existing,
   };
-  final fields = def.fields.where((f) => f.inForm && f.compute == null && !(editing && f.secret)).toList();
+  final fields = def.fields.where((f) => f.inForm && f.compute == null && !(editing && f.secret) && (only == null || only.contains(f.key))).toList();
   final controllers = <String, TextEditingController>{};
   final values = <String, String?>{};
   for (final f in fields) {
     final v = base[f.key];
-    if (f.type == FT.select || f.type == FT.badge) {
+    if (_isPick(store, def, f)) {
       values[f.key] = (v == null || '$v'.isEmpty) ? null : '$v';
     } else {
       controllers[f.key] = TextEditingController(text: v == null ? '' : '$v');
     }
   }
   String? savedCode;
+  final refs = {for (final f in fields) f.key: _referenceOptions(store, def, f)};
+  final examples = {for (final f in fields) if (!editing) f.key: _example(store, def, f)};
+  // The record's own number is shown, never typed (HRMS "Asset Tag").
+  final showCode = only == null && !fields.any((f) => f.key == def.codeKey);
+  final codeLabel = def.field(def.codeKey)?.label ?? '${def.singular} ID';
   final wide = fields.length > 6 || fields.any((f) => f.type == FT.longText);
 
   await showDialog<bool>(
@@ -61,7 +98,7 @@ Future<String?> showEntityForm(
         onSave: () {
           final rec = <String, dynamic>{};
           for (final f in fields) {
-            if (f.type == FT.select || f.type == FT.badge) {
+            if (_isPick(store, def, f)) {
               rec[f.key] = values[f.key] ?? '';
             } else {
               final t = controllers[f.key]!.text.trim();
@@ -92,10 +129,24 @@ Future<String?> showEntityForm(
             spacing: 16,
             runSpacing: 16,
             children: [
+              if (showCode)
+                SizedBox(
+                  width: colW,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(codeLabel, style: _labelStyle),
+                    const SizedBox(height: 6),
+                    InputDecorator(
+                      decoration: const InputDecoration(enabled: false),
+                      child: Text(editing ? '${existing[def.codeKey]}' : 'Generated automatically',
+                          overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ),
               for (final f in fields)
                 SizedBox(
                   width: (f.full || f.type == FT.longText) ? box.maxWidth : colW,
-                  child: _fieldWidget(dctx, f, controllers, values, setState, editing && f.key == def.codeKey),
+                  child: _fieldWidget(dctx, f, controllers, values, setState, editing && f.key == def.codeKey,
+                      options: refs[f.key], hint: examples[f.key] ?? f.hint),
                 ),
             ],
           );
@@ -131,20 +182,35 @@ class _DisposeWithState extends State<_DisposeWith> {
   Widget build(BuildContext context) => widget.child;
 }
 
+bool _isPick(PlanStore store, EntityDef def, FieldDef f) =>
+    f.type == FT.select || f.type == FT.badge || _references.containsKey('${def.id}.${f.key}');
+
+Future<void> _pickTime(BuildContext context, TextEditingController c) async {
+  final parts = c.text.split(':');
+  final initial = parts.length == 2
+      ? TimeOfDay(hour: int.tryParse(parts[0]) ?? 9, minute: int.tryParse(parts[1]) ?? 0)
+      : const TimeOfDay(hour: 9, minute: 0);
+  final picked = await showTimePicker(context: context, initialTime: initial);
+  if (picked == null) return;
+  c.text = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+}
+
 Widget _fieldWidget(
   BuildContext ctx,
   FieldDef f,
   Map<String, TextEditingController> controllers,
   Map<String, String?> values,
   StateSetter setState,
-  bool readOnly,
-) {
+  bool readOnly, {
+  List<String>? options,
+  String? hint,
+}) {
   final label = f.required ? '${f.label} *' : f.label;
   Widget input;
-  switch (f.type) {
+  switch (options != null ? FT.select : f.type) {
     case FT.select:
     case FT.badge:
-      final opts = [...f.options];
+      final opts = [...options ?? f.options];
       final cur = values[f.key];
       if (cur != null && !opts.contains(cur)) opts.add(cur);
       input = RequiredField.value(
@@ -156,13 +222,15 @@ Widget _fieldWidget(
           isExpanded: true,
           hint: Text(f.hint ?? 'Select ${f.label.toLowerCase()}', overflow: TextOverflow.ellipsis),
           items: [
+            // An optional choice can be cleared again, as in HRMS.
+            if (!f.required && f.type != FT.badge) const DropdownMenuItem<String>(value: '', child: Text('Not set')),
             for (final o in opts)
               DropdownMenuItem<String>(
                 value: o,
                 child: Text(f.optionLabel?.call(o) ?? o, overflow: TextOverflow.ellipsis),
               ),
           ],
-          onChanged: readOnly ? null : (v) => setState(() => values[f.key] = v),
+          onChanged: readOnly ? null : (v) => setState(() => values[f.key] = (v == null || v.isEmpty) ? null : v),
         ),
       );
       break;
@@ -173,6 +241,27 @@ Widget _fieldWidget(
         controller: c,
         essential: f.required,
         child: DatePickerField(controller: c),
+      );
+      break;
+    case FT.text when _timeKeys.contains(f.key):
+      final c = controllers[f.key]!;
+      input = RequiredField.text(
+        label: f.label,
+        controller: c,
+        essential: f.required,
+        child: TextField(
+          controller: c,
+          readOnly: true,
+          onTap: () => _pickTime(ctx, c),
+          decoration: InputDecoration(
+            hintText: '--:--',
+            suffixIcon: IconButton(
+              tooltip: 'Pick time',
+              icon: const Icon(Icons.access_time, size: 18),
+              onPressed: () => _pickTime(ctx, c),
+            ),
+          ),
+        ),
       );
       break;
     default:
@@ -206,7 +295,7 @@ Widget _fieldWidget(
               : (f.type == FT.longText ? TextInputType.multiline : TextInputType.text),
           inputFormatters: numeric ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\-]'))] : null,
           decoration: InputDecoration(
-            hintText: f.hint,
+            hintText: hint,
             suffixText: f.type == FT.percent || f.type == FT.progress
                 ? '%'
                 : (f.type == FT.money ? null : f.unit),

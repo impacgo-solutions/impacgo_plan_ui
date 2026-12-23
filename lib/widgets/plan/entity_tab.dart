@@ -12,8 +12,9 @@ import '../section_card.dart';
 import '../tab_toolbar.dart';
 import 'entity_actions.dart';
 import 'entity_form.dart';
+import 'header_slot.dart';
 import 'plan_cells.dart';
-import 'record_dialog.dart';
+import 'record_page.dart';
 
 /// One list screen generated from an [EntityDef]: toolbar (search + filter
 /// dropdowns), sortable paginated table, per-row workflow actions, Add /
@@ -92,9 +93,12 @@ class _EntityTabState extends State<EntityTab> {
 
   List<FieldDef> get _cols => def.fields.where((f) => f.inTable).toList();
 
+  HeaderSlot? _slot;
+
   @override
   void initState() {
     super.initState();
+    _slot = HeaderSlotScope.of(context);
     _maybeOpen();
   }
 
@@ -113,9 +117,15 @@ class _EntityTabState extends State<EntityTab> {
     _opened = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.store.find(def.id, code) != null) {
-        showRecordDialog(context, widget.store, def, code);
+        openRecordPage(context, def, code);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _slot?.clear(this);
+    super.dispose();
   }
 
   List<String> _optionsFor(String key) {
@@ -191,11 +201,11 @@ class _EntityTabState extends State<EntityTab> {
         final cols = _cols;
         final store = widget.store;
         final mayChange = store.canEditEntity(def.id);
-        final canEdit = def.canEdit && mayChange;
-        final canDelete = def.canDelete && mayChange;
         final tableRows = <List<Widget>>[];
         for (final r in rows) {
-          final acts = [for (final a in def.actions) if (a.visible(r) && store.canRun(def.id, a.approval)) a];
+          // As in HRMS, a row offers only a decision and "View"; Edit, Delete
+          // and the other actions are on the record's own screen.
+          final acts = [for (final a in def.actions) if (a.approval && a.visible(r) && store.canRun(def.id, true)) a];
           tableRows.add([
             for (final f in cols) fieldCell(f, r),
             Row(mainAxisSize: MainAxisSize.min, children: [
@@ -204,22 +214,14 @@ class _EntityTabState extends State<EntityTab> {
                   tooltip: a.label,
                   visualDensity: VisualDensity.compact,
                   onPressed: () => runPlanAction(context, store, def, a, r),
-                  icon: Icon(a.icon, size: 18, color: a.danger ? AppColors.red : (a.primary ? AppColors.green : AppColors.textSoft)),
+                  icon: Icon(a.icon, size: 18, color: a.danger ? AppColors.red : AppColors.green),
                 ),
-              if (canEdit)
-                IconButton(
-                  tooltip: 'Edit',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => showEntityForm(context, store, def, existing: r),
-                  icon: Icon(Icons.edit_outlined, size: 18, color: AppColors.textSoft),
-                ),
-              if (canDelete)
-                IconButton(
-                  tooltip: 'Delete',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => deletePlanRecord(context, store, def, r),
-                  icon: Icon(Icons.delete_outline, size: 18, color: AppColors.red),
-                ),
+              IconButton(
+                tooltip: 'View',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => openRecordPage(context, def, '${r[def.codeKey]}'),
+                icon: Icon(Icons.visibility_outlined, size: 18, color: AppColors.textSoft),
+              ),
             ]),
           ]);
         }
@@ -231,34 +233,27 @@ class _EntityTabState extends State<EntityTab> {
                 cols[i].type == FT.percent)
               i,
         };
-        // No Actions column when not one row has anything to do in it.
-        final hasActions = canEdit ||
-            canDelete ||
-            rows.any((r) => def.actions.any((a) => a.visible(r) && store.canRun(def.id, a.approval)));
-        final headers = [for (final f in cols) f.label, if (hasActions) 'Actions'];
-        if (!hasActions) {
-          for (final row in tableRows) {
-            row.removeLast();
-          }
-        }
+        final headers = [for (final f in cols) f.label, 'Actions'];
+        final pageActions = <Widget>[
+          ...widget.headerActions,
+          OutlinedButton.icon(
+            onPressed: rows.isEmpty ? null : () => _export(rows),
+            icon: const Icon(Icons.download_outlined, size: 16),
+            label: const Text('Export CSV'),
+          ),
+          if (def.canAdd && mayChange)
+            ElevatedButton.icon(
+              onPressed: () => showEntityForm(context, store, def, preset: widget.preset),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(widget.addLabel ?? 'Add ${def.singular}'),
+            ),
+        ];
+        _slot?.publish(this, pageActions);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TabToolbar(
-              actions: [
-                ...widget.headerActions,
-                OutlinedButton.icon(
-                  onPressed: rows.isEmpty ? null : () => _export(rows),
-                  icon: const Icon(Icons.download_outlined, size: 16),
-                  label: const Text('Export CSV'),
-                ),
-                if (def.canAdd && mayChange)
-                  ElevatedButton.icon(
-                    onPressed: () => showEntityForm(context, store, def, preset: widget.preset),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: Text(widget.addLabel ?? 'Add ${def.singular}'),
-                  ),
-              ],
+              actions: _slot == null ? pageActions : const [],
               filters: TableToolbar(
                     searchHint: 'Search ${_plural(def.singular)}…',
                     onSearchChanged: (v) => setState(() => _q = v),
@@ -281,11 +276,6 @@ class _EntityTabState extends State<EntityTab> {
                     ],
                   ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('${rows.length} ${rows.length == 1 ? _noun(def.singular) : _plural(def.singular)}',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSoft, fontWeight: FontWeight.w500)),
-            ),
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(
@@ -301,7 +291,7 @@ class _EntityTabState extends State<EntityTab> {
                     sort: _sort,
                     onSortChanged: (s) => setState(() => _sort = s),
                     sortableCols: {for (var i = 0; i < cols.length; i++) i},
-                    onRowTap: (i) => showRecordDialog(context, store, def, '${rows[i][def.codeKey]}'),
+                    onRowTap: (i) => openRecordPage(context, def, '${rows[i][def.codeKey]}'),
                     rowDetailsTitle: (i) => def.titleOf(rows[i]),
                   ),
                 ],
@@ -314,7 +304,7 @@ class _EntityTabState extends State<EntityTab> {
   }
 }
 
-/// Lower-case noun for counts ("MRP Run" -> "MRP run", "Company" -> "company").
+/// Lower-case plural for the search hint ("MRP Run" -> "MRP runs").
 String _noun(String singular) {
   final words = singular.split(' ');
   return [for (final w in words) (w == w.toUpperCase() && w.length > 1) ? w : w.toLowerCase()].join(' ');

@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:impacgo_plan/app.dart';
 import 'package:impacgo_plan/providers/plan_providers.dart';
-import 'package:impacgo_plan/shell/plan_nav.dart';
 import 'package:impacgo_plan/widgets/load_error_state.dart';
 import 'package:impacgo_plan/widgets/loading_state.dart';
+import 'package:impacgo_plan/widgets/plan/record_page.dart';
 import 'package:impacgo_plan/widgets/screen_loader.dart';
 
 Future<ProviderContainer> boot(WidgetTester t) async {
@@ -61,12 +61,37 @@ void main() {
       await t.ensureVisible(find.text(sub).first);
       await t.tap(find.text(sub).first);
       await settle(t);
-      expect(find.byType(Dialog), findsOneWidget, reason: '${i.def.id} $title did not open');
-      final route = kEntityRoutes[i.def.id];
-      expect(c.read(currentViewProvider), route?.view ?? 'workspace');
-      Navigator.of(t.element(find.byType(Dialog)), rootNavigator: true).pop();
+      // A nested screen, not a pop-up; Back returns to the to-do list.
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(RecordPage), findsOneWidget, reason: '${i.def.id} $title did not open');
+      await t.tap(find.byKey(const Key('record-back')));
       await settle(t);
+      expect(find.byType(RecordPage), findsNothing);
+      expect(c.read(currentViewProvider), 'workspace');
+      expect(find.text(sub), findsWidgets);
     }
+  });
+
+  testWidgets('a list row opens a nested screen and Back keeps the tab', (t) async {
+    final c = await boot(t);
+    await settle(t);
+    c.read(currentViewProvider.notifier).state = 'exceptions';
+    await settle(t);
+    final row = c.read(planStoreProvider).list('exceptions').first;
+    await t.tap(find.text('${row['code']}').first);
+    await settle(t);
+    expect(find.byType(RecordPage), findsOneWidget);
+    expect(find.byKey(const Key('record-path')), findsOneWidget);
+    await t.tap(find.byKey(const Key('record-back')));
+    await settle(t);
+    expect(find.byType(RecordPage), findsNothing);
+    expect(find.text('${row['code']}'), findsWidgets);
+
+    await t.tap(find.text('${row['code']}').first);
+    await settle(t);
+    c.read(currentViewProvider.notifier).state = 'mrp';
+    await settle(t);
+    expect(find.byType(RecordPage), findsNothing);
   });
 
   testWidgets('refresh shows the skeleton and keeps the tab', (t) async {

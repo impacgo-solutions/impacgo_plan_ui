@@ -87,11 +87,13 @@ void main() {
     final s = await openAdmin(t, const Size(1536, 1100));
     await t.tap(find.text('Users'));
     await t.pumpAndSettle();
-    final more = find.byIcon(Icons.more_horiz_rounded);
-    expect(more, findsWidgets);
-    await t.ensureVisible(more.first);
+    // The row only views; the account's actions are on its own screen.
+    expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+    await t.ensureVisible(find.byTooltip('View').first);
     await t.pumpAndSettle();
-    await t.tap(more.first);
+    await t.tap(find.byTooltip('View').first);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('record-more')));
     await t.pumpAndSettle();
     await t.tap(find.text('Reset password').last);
     await settle(t);
@@ -106,6 +108,8 @@ void main() {
     expect(s.list('audit').first['action'], 'Reset password');
     expect(s.list('audit').first.values.join(), isNot(contains('long-enough-1')));
     await t.pump(const Duration(seconds: 6));
+    await t.tap(find.byKey(const Key('record-back')));
+    await t.pumpAndSettle();
 
     await t.tap(find.text('Audit Log'));
     await settle(t);
