@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/plan_access.dart';
 import '../../data/plan_core.dart';
 import '../../data/plan_store.dart';
 import '../date_picker_field.dart';
@@ -24,12 +25,16 @@ Future<String?> showEntityForm(
   Rec? preset,
 }) async {
   final editing = existing != null;
+  if (!store.canEditEntity(def.id)) {
+    ToastService.error(context, store.deniedMessage(def.id));
+    return null;
+  }
   final base = <String, dynamic>{
     if (!editing && def.defaults != null) ...def.defaults!(),
     if (!editing && preset != null) ...preset,
     if (editing) ...existing,
   };
-  final fields = def.fields.where((f) => f.inForm && f.compute == null).toList();
+  final fields = def.fields.where((f) => f.inForm && f.compute == null && !(editing && f.secret)).toList();
   final controllers = <String, TextEditingController>{};
   final values = <String, String?>{};
   for (final f in fields) {
@@ -45,7 +50,9 @@ Future<String?> showEntityForm(
 
   await showDialog<bool>(
     context: context,
-    builder: (dctx) => StatefulBuilder(
+    builder: (dctx) => _DisposeWith(
+      controllers: controllers.values,
+      child: StatefulBuilder(
       builder: (dctx, setState) => FormDialogShell(
         title: editing ? 'Edit ${def.singular}' : 'Add ${def.singular}',
         saveLabel: editing ? 'Save Changes' : 'Create ${def.singular}',
@@ -62,11 +69,11 @@ Future<String?> showEntityForm(
                 final n = num.tryParse(t.replaceAll(',', ''));
                 rec[f.key] = n == null ? (t.isEmpty ? null : t) : (n == n.roundToDouble() && f.type != FT.decimal ? n.round() : n);
               } else {
-                rec[f.key] = t;
+                rec[f.key] = f.secret ? '' : t;
               }
             }
           }
-          final merged = {...base, ...rec};
+          final merged = {...base, ...rec}..removeWhere((k, _) => fields.any((f) => f.secret && f.key == k));
           def.beforeSave?.call(merged);
           if (editing) {
             store.update(def.id, '${existing[def.codeKey]}', merged);
@@ -94,12 +101,34 @@ Future<String?> showEntityForm(
           );
         }),
       ),
+      ),
     ),
   );
-  for (final c in controllers.values) {
-    c.dispose();
-  }
   return savedCode;
+}
+
+/// Disposes the form's controllers when the dialog is really gone: showDialog
+/// returns while the closing animation can still rebuild the fields.
+class _DisposeWith extends StatefulWidget {
+  final Iterable<TextEditingController> controllers;
+  final Widget child;
+  const _DisposeWith({required this.controllers, required this.child});
+
+  @override
+  State<_DisposeWith> createState() => _DisposeWithState();
+}
+
+class _DisposeWithState extends State<_DisposeWith> {
+  @override
+  void dispose() {
+    for (final c in widget.controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 Widget _fieldWidget(
@@ -154,6 +183,10 @@ Widget _fieldWidget(
         controller: c,
         essential: f.required,
         validator: () {
+          if (f.secret) {
+            if (f.matches != null) return c.text == controllers[f.matches]!.text ? null : 'Passwords do not match.';
+            return c.text.length < 8 ? 'Use at least 8 characters.' : null;
+          }
           if (!numeric) return null;
           final n = num.tryParse(c.text.trim().replaceAll(',', ''));
           if (n == null) return 'Enter a valid number.';
@@ -165,6 +198,7 @@ Widget _fieldWidget(
         child: TextField(
           controller: c,
           readOnly: readOnly,
+          obscureText: f.secret,
           minLines: f.type == FT.longText ? 3 : 1,
           maxLines: f.type == FT.longText ? 5 : 1,
           keyboardType: numeric

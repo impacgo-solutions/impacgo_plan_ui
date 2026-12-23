@@ -272,12 +272,12 @@ Map<String, List<Rec>> buildSeed() {
     // ── Administration ─────────────────────────────────────────────────
     'audit': _audit(),
     'users': coded('U-', [
-      {'name': 'Anita Deshmukh', 'email': 'anita.deshmukh@impacgo.com', 'role': 'Supply Chain Manager', 'plant': kPlants[1], 'lastLogin': 'Today', 'status': 'Active'},
-      {'name': 'Vikram Shah', 'email': 'vikram.shah@impacgo.com', 'role': 'Production Scheduler', 'plant': kPlants[1], 'lastLogin': 'Today', 'status': 'Active'},
-      {'name': 'Rohan Iyer', 'email': 'rohan.iyer@impacgo.com', 'role': 'Materials Planner', 'plant': kPlants[0], 'lastLogin': 'Yesterday', 'status': 'Active'},
-      {'name': 'Meera Nair', 'email': 'meera.nair@impacgo.com', 'role': 'Procurement Analyst', 'plant': kPlants[2], 'lastLogin': 'Yesterday', 'status': 'Active'},
-      {'name': 'Sanjay Patil', 'email': 'sanjay.patil@impacgo.com', 'role': 'Plant Manager (Read-only)', 'plant': kPlants[1], 'lastLogin': '3 days ago', 'status': 'Active'},
-      {'name': 'Kavya Rao', 'email': 'kavya.rao@impacgo.com', 'role': 'Demand Planner', 'plant': kPlants[0], 'lastLogin': '2 weeks ago', 'status': 'Inactive'},
+      {'name': 'Anita Deshmukh', 'email': 'anita.deshmukh@impacgo.com', 'mobile': '98765 43201', 'role': 'Supply Chain Manager', 'plant': kPlants[1], 'lastLogin': 'Today', 'status': 'Active'},
+      {'name': 'Vikram Shah', 'email': 'vikram.shah@impacgo.com', 'mobile': '98765 43202', 'role': 'Production Scheduler', 'plant': kPlants[1], 'lastLogin': 'Today', 'status': 'Active'},
+      {'name': 'Rohan Iyer', 'email': 'rohan.iyer@impacgo.com', 'mobile': '98765 43203', 'role': 'Materials Planner', 'plant': kPlants[0], 'lastLogin': 'Yesterday', 'status': 'Active'},
+      {'name': 'Meera Nair', 'email': 'meera.nair@impacgo.com', 'mobile': '98765 43204', 'role': 'Procurement Analyst', 'plant': kPlants[2], 'lastLogin': 'Yesterday', 'status': 'Active'},
+      {'name': 'Sanjay Patil', 'email': 'sanjay.patil@impacgo.com', 'mobile': '98765 43205', 'role': 'Plant Manager (Read-only)', 'plant': kPlants[1], 'lastLogin': '3 days ago', 'status': 'Active'},
+      {'name': 'Kavya Rao', 'email': 'kavya.rao@impacgo.com', 'mobile': '98765 43206', 'role': 'Demand Planner', 'plant': kPlants[0], 'lastLogin': '2 weeks ago', 'status': 'Inactive'},
     ]),
     'workflows': coded('AW-', [
       {'name': 'Sales Forecast', 'chain': 'Demand Planner → Supply Chain Manager', 'threshold': 0, 'sla': 24, 'status': 'Active'},
@@ -490,13 +490,14 @@ Map<String, dynamic> defaultSettings() => {
       'numberingStyle': 'Prefix + 3 digits (DS-001)',
     };
 
+/// Levels per screen (`kRbacCols` order): N none, V view, E edit, A approve.
 List<Rec> defaultRbac() => [
-      {'role': 'Supply Chain Manager', 'vals': ['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A']},
-      {'role': 'Demand Planner', 'vals': ['A', 'V', 'V', 'N', 'V', 'V', 'V', 'N', 'A']},
-      {'role': 'Materials Planner', 'vals': ['V', 'A', 'A', 'V', 'V', 'V', 'A', 'V', 'A']},
-      {'role': 'Production Scheduler', 'vals': ['V', 'V', 'N', 'A', 'A', 'V', 'A', 'N', 'A']},
-      {'role': 'Procurement Analyst', 'vals': ['N', 'V', 'V', 'N', 'N', 'N', 'V', 'N', 'V']},
-      {'role': 'Plant Manager (Read-only)', 'vals': ['V', 'V', 'V', 'V', 'V', 'V', 'V', 'V', 'V']},
+      {'role': 'Supply Chain Manager', 'vals': ['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A']},
+      {'role': 'Demand Planner', 'vals': ['V', 'A', 'V', 'V', 'N', 'V', 'N', 'V', 'E', 'V', 'V', 'N', 'N', 'N']},
+      {'role': 'Materials Planner', 'vals': ['V', 'V', 'A', 'E', 'V', 'A', 'E', 'V', 'E', 'E', 'V', 'V', 'N', 'N']},
+      {'role': 'Production Scheduler', 'vals': ['V', 'V', 'V', 'V', 'E', 'N', 'V', 'A', 'E', 'V', 'E', 'N', 'N', 'N']},
+      {'role': 'Procurement Analyst', 'vals': ['V', 'N', 'V', 'N', 'N', 'V', 'E', 'N', 'V', 'V', 'V', 'N', 'N', 'N']},
+      {'role': 'Plant Manager (Read-only)', 'vals': ['V', 'V', 'V', 'V', 'V', 'V', 'V', 'V', 'V', 'V', 'V', 'V', 'N', 'N']},
     ];
 
 List<Rec> seedNotifications() => [

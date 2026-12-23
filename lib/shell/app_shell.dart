@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/breakpoints.dart';
+import '../data/plan_access.dart';
 import '../providers/plan_providers.dart';
 import '../screens/plan_router.dart';
 import 'sidebar.dart';
 import 'topbar.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/screen_loader.dart';
 
 /// Responsive root: wide screens get the permanent 246 px sidebar + top bar;
 /// narrower ones a Drawer + compact app bar (same breakpoint as HRMS).
@@ -15,13 +18,22 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final view = ref.watch(currentViewProvider);
+    final allowed = ref.watch(planStoreProvider.select((s) => s.canView(view)));
     // Page, sidebar and top bar are separate paint layers: scrolling or hovering in one never repaints the others.
     // Own storage bucket per screen: without it every scroll view without a PageStorageKey (the sidebar included)
     // shares one saved offset, so a new screen opened part-way down with its title hidden under the top bar.
     final body = RepaintBoundary(
       child: KeyedSubtree(
         key: ValueKey(view),
-        child: PageStorage(bucket: PageStorageBucket(), child: PlanRouterView(viewId: view)),
+        child: PageStorage(bucket: PageStorageBucket(), child: allowed
+            ? ScreenLoader(viewId: view, child: PlanRouterView(viewId: view))
+            : const Center(
+                child: EmptyState(
+                  icon: Icons.lock_outline,
+                  title: 'No access',
+                  message: 'Your role does not include this screen. Ask an administrator.',
+                ),
+              )),
       ),
     );
     return LayoutBuilder(

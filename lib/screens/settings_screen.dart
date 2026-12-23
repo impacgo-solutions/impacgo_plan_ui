@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_colors.dart';
+import '../data/plan_access.dart';
 import '../data/plan_store.dart';
 import '../providers/plan_providers.dart';
+import '../widgets/screen_loader.dart';
 import '../widgets/accordion/wms_accordion.dart';
 import '../widgets/plan/plan_page.dart';
 import '../widgets/toast/toast_service.dart';
@@ -155,7 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           label: const Text('Discard changes'),
         ),
         ElevatedButton.icon(
-          onPressed: () => _save(s),
+          onPressed: s.canEdit('settings') ? () => _save(s) : null,
           icon: const Icon(Icons.save_outlined, size: 16),
           label: const Text('Save Settings'),
         ),
@@ -178,6 +180,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
         ]),
+        SwitchListTile(
+          title: const Text('Demo: fail the next screen load'),
+          subtitle: const Text('Shows the error state with Retry on the next screen you open.'),
+          value: ref.watch(simulateLoadErrorProvider),
+          onChanged: (v) => ref.read(simulateLoadErrorProvider.notifier).state = v,
+        ),
       ],
     );
   }

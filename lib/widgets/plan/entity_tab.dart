@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/csv_export.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/plan_access.dart';
 import '../../data/plan_core.dart';
 import '../../data/plan_store.dart';
 import '../data_table/table_toolbar.dart';
 import '../data_table/wms_data_table.dart';
 import '../section_card.dart';
+import '../tab_toolbar.dart';
 import 'entity_actions.dart';
 import 'entity_form.dart';
 import 'plan_cells.dart';
@@ -31,6 +34,9 @@ class EntityTab extends StatefulWidget {
   /// Overrides the Add button label.
   final String? addLabel;
 
+  /// Adds From / To date boxes that filter on this field ('yyyy-MM-dd...').
+  final String? dateKey;
+
   /// Highlights and opens this record once (deep link from another screen).
   final String? openCode;
 
@@ -43,6 +49,7 @@ class EntityTab extends StatefulWidget {
     this.headerActions = const [],
     this.addLabel,
     this.openCode,
+    this.dateKey,
   });
 
   @override
@@ -54,6 +61,32 @@ class _EntityTabState extends State<EntityTab> {
   final Map<String, String> _filters = {};
   TableSort _sort = TableSort.none;
   bool _opened = false;
+  DateTime? _from;
+  DateTime? _to;
+
+  Future<void> _pickDate(bool from) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (from ? _from : _to) ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null && mounted) setState(() => from ? _from = picked : _to = picked);
+  }
+
+  TableDateRange _range() {
+    final f = _from, t = _to;
+    return TableDateRange(
+      startLabel: f == null ? null : fmtDate(_day(f)),
+      endLabel: t == null ? null : fmtDate(_day(t)),
+      onStartTap: () => _pickDate(true),
+      onEndTap: () => _pickDate(false),
+      chipLabel: f == null && t == null ? null : 'Dates: ${f == null ? '…' : fmtDate(_day(f))} – ${t == null ? '…' : fmtDate(_day(t))}',
+      onClear: () => setState(() => _from = _to = null),
+    );
+  }
+
+  static String _day(DateTime d) => d.toIso8601String().substring(0, 10);
 
   EntityDef get def => widget.def;
 
@@ -104,6 +137,13 @@ class _EntityTabState extends State<EntityTab> {
       if (f == null) continue;
       rows = rows.where((r) => '${f.valueOf(r)}' == e.value).toList();
     }
+    final key = widget.dateKey;
+    if (key != null && (_from != null || _to != null)) {
+      rows = rows.where((r) {
+        final day = '${r[key]}'.split(' ').first;
+        return (_from == null || day.compareTo(_day(_from!)) >= 0) && (_to == null || day.compareTo(_day(_to!)) <= 0);
+      }).toList();
+    }
     final q = _q.trim().toLowerCase();
     if (q.isNotEmpty) {
       rows = rows.where((r) {
@@ -150,9 +190,12 @@ class _EntityTabState extends State<EntityTab> {
         final rows = _rows();
         final cols = _cols;
         final store = widget.store;
+        final mayChange = store.canEditEntity(def.id);
+        final canEdit = def.canEdit && mayChange;
+        final canDelete = def.canDelete && mayChange;
         final tableRows = <List<Widget>>[];
         for (final r in rows) {
-          final acts = [for (final a in def.actions) if (a.visible(r)) a];
+          final acts = [for (final a in def.actions) if (a.visible(r) && store.canRun(def.id, a.approval)) a];
           tableRows.add([
             for (final f in cols) fieldCell(f, r),
             Row(mainAxisSize: MainAxisSize.min, children: [
@@ -163,14 +206,14 @@ class _EntityTabState extends State<EntityTab> {
                   onPressed: () => runPlanAction(context, store, def, a, r),
                   icon: Icon(a.icon, size: 18, color: a.danger ? AppColors.red : (a.primary ? AppColors.green : AppColors.textSoft)),
                 ),
-              if (def.canEdit)
+              if (canEdit)
                 IconButton(
                   tooltip: 'Edit',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => showEntityForm(context, store, def, existing: r),
                   icon: Icon(Icons.edit_outlined, size: 18, color: AppColors.textSoft),
                 ),
-              if (def.canDelete)
+              if (canDelete)
                 IconButton(
                   tooltip: 'Delete',
                   visualDensity: VisualDensity.compact,
@@ -188,51 +231,38 @@ class _EntityTabState extends State<EntityTab> {
                 cols[i].type == FT.percent)
               i,
         };
-        final hasActions = def.canEdit || def.canDelete || def.actions.isNotEmpty;
-        final headers = [for (final f in cols) f.label, if (true) 'Actions'];
+        // No Actions column when not one row has anything to do in it.
+        final hasActions = canEdit ||
+            canDelete ||
+            rows.any((r) => def.actions.any((a) => a.visible(r) && store.canRun(def.id, a.approval)));
+        final headers = [for (final f in cols) f.label, if (hasActions) 'Actions'];
         if (!hasActions) {
           for (final row in tableRows) {
-            row[row.length - 1] = const SizedBox.shrink();
+            row.removeLast();
           }
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  Text('${rows.length} ${rows.length == 1 ? _noun(def.singular) : _plural(def.singular)}',
-                      style: TextStyle(fontSize: 13, color: AppColors.textSoft, fontWeight: FontWeight.w500)),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    ...widget.headerActions,
-                    OutlinedButton.icon(
-                      onPressed: rows.isEmpty ? null : () => _export(rows),
-                      icon: const Icon(Icons.download_outlined, size: 16),
-                      label: const Text('Export CSV'),
-                    ),
-                    if (def.canAdd)
-                      ElevatedButton.icon(
-                        onPressed: () => showEntityForm(context, store, def, preset: widget.preset),
-                        icon: const Icon(Icons.add, size: 16),
-                        label: Text(widget.addLabel ?? 'Add ${def.singular}'),
-                      ),
-                  ]),
-                ],
-              ),
-            ),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TableToolbar(
+            TabToolbar(
+              actions: [
+                ...widget.headerActions,
+                OutlinedButton.icon(
+                  onPressed: rows.isEmpty ? null : () => _export(rows),
+                  icon: const Icon(Icons.download_outlined, size: 16),
+                  label: const Text('Export CSV'),
+                ),
+                if (def.canAdd && mayChange)
+                  ElevatedButton.icon(
+                    onPressed: () => showEntityForm(context, store, def, preset: widget.preset),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(widget.addLabel ?? 'Add ${def.singular}'),
+                  ),
+              ],
+              filters: TableToolbar(
                     searchHint: 'Search ${_plural(def.singular)}…',
                     onSearchChanged: (v) => setState(() => _q = v),
+                    dateRange: widget.dateKey == null ? null : _range(),
                     filters: [
                       for (final k in def.filters)
                         if (def.field(k) != null)
@@ -250,6 +280,17 @@ class _EntityTabState extends State<EntityTab> {
                           ),
                     ],
                   ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('${rows.length} ${rows.length == 1 ? _noun(def.singular) : _plural(def.singular)}',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSoft, fontWeight: FontWeight.w500)),
+            ),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   WmsDataTable(
                     headers: headers,
                     rows: tableRows,

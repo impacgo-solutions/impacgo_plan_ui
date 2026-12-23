@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
+import '../data/plan_access.dart';
 import '../data/plan_core.dart';
 import '../data/plan_store.dart';
 import '../providers/plan_providers.dart';
@@ -57,7 +60,6 @@ class _Timeline extends StatelessWidget {
     final ops = store.list('schedDaily');
     final centers = <String>{for (final o in ops) '${o['workCenter']}'}.toList()..sort();
     const labelW = 150.0;
-    const dayW = 132.0;
 
     String key(DateTime d) => apiDate(d);
 
@@ -67,16 +69,23 @@ class _Timeline extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: centers.isEmpty
           ? const Padding(padding: EdgeInsets.all(24), child: Text('No operations scheduled this week.'))
-          : HorizontalScrollArea(
+          // The seven days share the card's width; below 132 px each, scroll.
+          : LayoutBuilder(builder: (context, box) {
+              final dayW = math.max(132.0, (box.maxWidth - labelW) / 7);
+              return HorizontalScrollArea(
                 child: SizedBox(
                   width: labelW + dayW * 7,
                   child: Column(children: [
                     Row(children: [
-                      const SizedBox(width: labelW),
+                      Container(
+                        width: labelW,
+                        height: 40,
+                        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border))),
+                      ),
                       for (final d in days)
                         Container(
                           width: dayW,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          height: 40,
                           decoration: BoxDecoration(
                             color: key(d) == key(t) ? AppColors.blue50 : null,
                             border: Border(bottom: BorderSide(color: AppColors.border), left: BorderSide(color: AppColors.border)),
@@ -92,6 +101,7 @@ class _Timeline extends StatelessWidget {
                           Container(
                             width: labelW,
                             padding: const EdgeInsets.all(12),
+                            alignment: Alignment.centerLeft,
                             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border))),
                             child: Text(c, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                           ),
@@ -107,7 +117,8 @@ class _Timeline extends StatelessWidget {
                       ),
                   ]),
                 ),
-            ),
+              );
+            }),
     );
   }
 }
@@ -143,6 +154,7 @@ class _DayCell extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Draggable<Rec>(
+                maxSimultaneousDrags: store.canEdit('scheduling') ? null : 0,
                 data: o,
                 feedback: Material(color: Colors.transparent, child: SizedBox(width: width - 12, child: _OpChip(o))),
                 childWhenDragging: Opacity(opacity: 0.35, child: _OpChip(o)),
@@ -181,7 +193,7 @@ class _OpChip extends StatelessWidget {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text('${o['workOrder']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-          Text('${o['qty']} · ${o['shift']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: AppColors.textSoft)),
+          Text('${o['qty']} · ${'${o['shift']}'.split(' (').first}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: AppColors.textSoft)),
         ]),
       ),
     );

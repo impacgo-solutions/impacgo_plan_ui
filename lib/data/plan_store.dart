@@ -30,6 +30,9 @@ class PlanStore extends ChangeNotifier {
     enrichSeed(_d);
     settings.addAll(defaultSettings());
     rbac.addAll(defaultRbac());
+    kRoles
+      ..clear()
+      ..addAll(kBuiltInRoles);
     notifications.addAll(seedNotifications());
     _syncSettings();
   }
@@ -49,11 +52,19 @@ class PlanStore extends ChangeNotifier {
   String plant = kPlants[1];
 
   // ── session ────────────────────────────────────────────────────────────
-  void signIn(String name) {
+  /// Signs in as the user with this work email, so their role applies. Any
+  /// other email gets the demo administrator. Returns why sign-in was
+  /// refused, else null. No password is checked: the demo has no server.
+  String? signIn(String email) {
+    final match = list('users').where((u) => '${u['email']}'.toLowerCase() == email.trim().toLowerCase());
+    final user = match.isEmpty ? null : match.first;
+    if (user != null && user['status'] == 'Inactive') return 'This account is switched off.';
+    userName = user == null ? 'Anita Deshmukh' : '${user['name']}';
+    userRole = user == null ? 'Supply Chain Manager' : '${user['role']}';
     signedIn = true;
-    if (name.trim().isNotEmpty && name.contains('@') == false) userName = name.trim();
     audit('Signed in', 'IMPACGO Plan', 'Authentication');
     notifyListeners();
+    return null;
   }
 
   void signOut() {
@@ -306,6 +317,11 @@ class PlanStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearReadNotifications() {
+    notifications.removeWhere((n) => n['read'] == true);
+    notifyListeners();
+  }
+
   void dismissNotification(String id) {
     notifications.removeWhere((n) => n['id'] == id);
     notifyListeners();
@@ -335,6 +351,64 @@ class PlanStore extends ChangeNotifier {
     }
     audit('Changed permission', '$role · ${kRbacCols[col]} → $value', 'Administration');
     notifyListeners();
+  }
+
+  // ── roles ──────────────────────────────────────────────────────────────
+  String? _roleNameError(String name, {String? current}) {
+    if (name.isEmpty) return 'Enter the role name';
+    final taken = rbac.any((r) => r['role'] != current && '${r['role']}'.toLowerCase() == name.toLowerCase());
+    return taken ? "A role named '$name' already exists" : null;
+  }
+
+  /// Adds a custom role; returns why not, or null when done.
+  String? createRole(String name, {String description = '', String? copyFrom}) {
+    name = name.trim();
+    final error = _roleNameError(name);
+    if (error != null) return error;
+    final source = rbac.where((r) => r['role'] == copyFrom);
+    rbac.add({
+      'role': name,
+      'desc': description.trim(),
+      'custom': true,
+      'vals': source.isEmpty ? List.filled(kRbacCols.length, 'N') : List<String>.from(source.first['vals'] as List),
+    });
+    kRoles.add(name);
+    audit('Created role', name, 'Administration');
+    notifyListeners();
+    return null;
+  }
+
+  /// Saves an edited role; renaming a custom role moves its users with it.
+  String? updateRole(String role, {String? name, String description = '', required List<String> vals}) {
+    final r = rbac.firstWhere((r) => r['role'] == role);
+    final next = r['custom'] == true ? (name ?? role).trim() : role;
+    final error = _roleNameError(next, current: role);
+    if (error != null) return error;
+    r['vals'] = List<String>.from(vals);
+    r['desc'] = description.trim();
+    if (next != role) {
+      r['role'] = next;
+      if (userRole == role) userRole = next;
+      kRoles[kRoles.indexOf(role)] = next;
+      for (final u in list('users')) {
+        if (u['role'] == role) u['role'] = next;
+      }
+    }
+    audit('Changed permissions', next, 'Administration');
+    notifyListeners();
+    return null;
+  }
+
+  /// Built-in roles and roles that still have users stay.
+  String? deleteRole(String role) {
+    if (kBuiltInRoles.contains(role)) return "'$role' is a built-in role and cannot be deleted";
+    final users = list('users').where((u) => u['role'] == role).length;
+    if (users > 0) return 'Give the $users ${users == 1 ? 'person' : 'people'} with this role another role first';
+    rbac.removeWhere((r) => r['role'] == role);
+    kRoles.remove(role);
+    audit('Deleted role', role, 'Administration');
+    notifyListeners();
+    return null;
   }
 
   void touch() => notifyListeners();

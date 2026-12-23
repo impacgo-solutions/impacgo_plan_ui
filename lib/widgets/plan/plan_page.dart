@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/plan_core.dart';
@@ -7,18 +8,24 @@ import '../../data/plan_store.dart';
 import '../page_header.dart';
 import '../page_scaffold.dart';
 import '../responsive_grid.dart';
+import '../screen_loader.dart';
+import '../section_card.dart';
 import '../stat_card.dart';
 import 'entity_tab.dart';
 import 'plan_tabs.dart';
 
 /// The standard planning screen: scrolling page body, HRMS PageHeader, then
 /// [children] stacked with the usual 16 px rhythm.
-class PlanPage extends StatelessWidget {
+class PlanPage extends ConsumerWidget {
   final String title;
   final String subtitle;
   final List<Widget> actions;
   final List<Widget> children;
+
+  /// The tinted greeting card of the HRMS dashboard around the header.
+  final bool hero;
   const PlanPage({
+    this.hero = false,
     super.key,
     required this.title,
     required this.subtitle,
@@ -27,17 +34,56 @@ class PlanPage extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // A plain IconButton, so PageHeader keeps it at the top right as in HRMS.
+    final headerActions = <Widget>[
+      IconButton(
+        tooltip: 'Refresh',
+        icon: const Icon(Icons.refresh, size: 18),
+        onPressed: () => ref.read(reloadProvider.notifier).state++,
+      ),
+      ...actions,
+    ];
     return PageScaffold(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHeader(title: title, subtitle: subtitle, actions: actions),
+          if (hero)
+            _Hero(title: title, subtitle: subtitle, actions: headerActions)
+          else
+            PageHeader(title: title, subtitle: subtitle, actions: headerActions),
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0) const SizedBox(height: 20),
             children[i],
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Same card as the HRMS dashboard's DashboardHero.
+class _Hero extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final List<Widget> actions;
+  const _Hero({required this.title, required this.subtitle, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: AppCard(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: AppColors.isDark
+              ? [AppColors.blue100, AppColors.indigoBg, AppColors.card]
+              : const [Color(0xFFE6EDFF), Color(0xFFF1F0FF), Color(0xFFFFFFFF)],
+        ),
+        // PageHeader brings its own 24 px bottom gap.
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+        child: PageHeader(title: title, subtitle: subtitle, actions: actions),
       ),
     );
   }
@@ -89,6 +135,7 @@ PlanTabSpec entityTabSpec(
   int badge = 0,
   List<Widget> headerActions = const [],
   String? addLabel,
+  String? dateKey,
 }) =>
     PlanTabSpec(
       label,
@@ -100,6 +147,7 @@ PlanTabSpec entityTabSpec(
         preset: preset,
         headerActions: headerActions,
         addLabel: addLabel,
+      dateKey: dateKey,
       ),
       badge: badge,
     );

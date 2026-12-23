@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../core/theme/app_colors.dart';
+import '../data/plan_access.dart';
 import '../data/plan_entities.dart';
 import '../providers/plan_providers.dart';
 import '../providers/theme_notifier.dart';
@@ -27,8 +28,10 @@ class PlanSidebar extends ConsumerWidget {
 
     final nav = <Widget>[];
     for (final g in kNav) {
+      final items = g.items.where((i) => store.canView(i.id)).toList();
+      if (items.isEmpty) continue;
       if (g.group != null) nav.add(_heading(g.group!));
-      for (final i in g.items) {
+      for (final i in items) {
         nav.add(_NavTile(
           icon: i.icon,
           label: i.label,
@@ -69,7 +72,9 @@ class PlanSidebar extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(
+                child: Tooltip(
+                  message: 'Switch company / plant (now ${store.plant})',
+                  child: InkWell(
                   hoverColor: Colors.white.withValues(alpha: 0.06),
                   onTap: () => showScopeDialog(context, ref),
                   child: Padding(
@@ -103,11 +108,11 @@ class PlanSidebar extends ConsumerWidget {
                               const SizedBox(height: 2),
                               Row(
                                 children: [
-                                  const Icon(Icons.factory_outlined, size: 11, color: Color(0xFF9AA3BA)),
+                                  const Icon(Icons.calendar_today_outlined, size: 11, color: Color(0xFF9AA3BA)),
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
-                                      store.plant,
+                                      DateFormat('EEE, d MMM yyyy').format(DateTime.now()),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(color: Color(0xFF9AA3BA), fontSize: 12),
@@ -118,9 +123,9 @@ class PlanSidebar extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        const Icon(Icons.unfold_more_rounded, size: 16, color: Color(0xFF9AA3BA)),
                       ],
                     ),
+                  ),
                   ),
                 ),
               ),
@@ -136,22 +141,6 @@ class PlanSidebar extends ConsumerWidget {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x24FFFFFF)))),
               child: Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calendar_today_outlined, size: 12, color: Color(0xFF9AA3BA)),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            DateFormat('EEE, d MMM yyyy').format(DateTime.now()),
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFF9AA3BA), fontSize: 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   InkWell(
                     hoverColor: Colors.white.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(10),
@@ -264,6 +253,56 @@ Future<void> confirmAndLogout(BuildContext context, WidgetRef ref) async {
   if (ok != true) return;
   ref.read(planStoreProvider).signOut();
   ref.read(currentViewProvider.notifier).state = 'workspace';
+}
+
+/// HRMS also offers this beside Log Out. There is no server yet, so it can
+/// only end this browser's session, and the dialog says so.
+Future<void> confirmAndLogoutAllDevices(BuildContext context, WidgetRef ref) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Log out of all devices?'),
+      content: const Text('This demo has no sign-in server yet, so only this browser is signed out.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Stay')),
+        ElevatedButton(onPressed: () => Navigator.pop(c, true), child: const Text('Log Out')),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  ref.read(planStoreProvider).signOut();
+  ref.read(currentViewProvider.notifier).state = 'workspace';
+}
+
+/// The signed-in planner's details.
+Future<void> showMyProfile(BuildContext context, WidgetRef ref) {
+  final store = ref.read(planStoreProvider);
+  Widget row(String label, String value) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
+          const SizedBox(height: 2),
+          Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        ]),
+      );
+  return showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('My Profile', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      content: SizedBox(
+        width: 340,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            row('Name', store.userName),
+            row('Role', store.userRole),
+            row('Company', store.company),
+            row('Plant / Warehouse', store.plant),
+          ]),
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
+    ),
+  );
 }
 
 /// Company / plant switcher (tenant isolation: every screen is scoped to it).

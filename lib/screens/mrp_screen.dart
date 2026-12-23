@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../core/theme/app_colors.dart';
 import '../data/plan_core.dart';
+import '../data/plan_access.dart';
 import '../data/plan_store.dart';
 import '../providers/plan_providers.dart';
 import '../widgets/modal/form_dialog_shell.dart';
@@ -31,7 +32,7 @@ class MrpScreen extends ConsumerWidget {
       subtitle: 'Explode the master schedule against stock and open orders, then act on the shortages.',
       actions: [
         ElevatedButton.icon(
-          onPressed: running ? null : () => _runDialog(context, s),
+          onPressed: running || !s.canEdit('mrp') ? null : () => _runDialog(context, s),
           icon: Icon(running ? Icons.hourglass_top_rounded : Icons.play_arrow_rounded, size: 18),
           label: Text(running ? 'MRP running…' : 'Run MRP'),
         ),

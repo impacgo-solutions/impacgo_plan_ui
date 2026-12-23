@@ -33,6 +33,12 @@ class FieldDef {
   /// Form field spans the whole row.
   final bool full;
 
+  /// A password: asked only when adding, hidden while typed, never saved.
+  final bool secret;
+
+  /// Key of the password field this one must repeat.
+  final String? matches;
+
   /// Bold first-line text in the table (name columns).
   final bool strong;
 
@@ -65,6 +71,8 @@ class FieldDef {
     this.required = false,
     this.full = false,
     this.strong = false,
+    this.secret = false,
+    this.matches,
     this.subKey,
     this.hint,
     this.min,
@@ -122,6 +130,9 @@ class ActionDef {
   final String label;
   final IconData icon;
   final bool danger;
+
+  /// Needs Approve access; other actions need Edit.
+  final bool approval;
   final bool primary;
   final bool Function(Rec r) visible;
 
@@ -136,6 +147,7 @@ class ActionDef {
     required this.run,
     required this.visible,
     this.danger = false,
+    this.approval = false,
     this.primary = false,
     this.confirm,
   });

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/breakpoints.dart';
 import '../../core/utils/formatters.dart';
+import '../../data/plan_access.dart';
 import '../../data/plan_core.dart';
 import '../../data/plan_store.dart';
 import '../modal/form_dialog_shell.dart';
@@ -125,11 +126,12 @@ class _RecordDialogState extends State<_RecordDialog> {
                         icon: const Icon(Icons.close)),
                   ]),
                 ),
-                if (actions.isNotEmpty || def.canEdit || def.canDelete)
+                if (actions.any((a) => store.canRun(def.id, a.approval)) ||
+                    ((def.canEdit || def.canDelete) && store.canEditEntity(def.id)))
                   Padding(
                     padding: EdgeInsets.fromLTRB(phone ? 16 : 22, 0, phone ? 16 : 22, 12),
                     child: Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final a in actions)
+                      for (final a in actions.where((a) => store.canRun(def.id, a.approval)))
                         a.primary
                             ? ElevatedButton.icon(
                                 onPressed: () => runPlanAction(context, store, def, a, rec),
@@ -144,13 +146,13 @@ class _RecordDialogState extends State<_RecordDialog> {
                                 icon: Icon(a.icon, size: 16),
                                 label: Text(a.label),
                               ),
-                      if (def.canEdit)
+                      if (def.canEdit && store.canEditEntity(def.id))
                         OutlinedButton.icon(
                           onPressed: () => showEntityForm(context, store, def, existing: rec),
                           icon: const Icon(Icons.edit_outlined, size: 16),
                           label: const Text('Edit'),
                         ),
-                      if (def.canDelete)
+                      if (def.canDelete && store.canEditEntity(def.id))
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
                           onPressed: () async {
@@ -265,7 +267,7 @@ class _RecordDialogState extends State<_RecordDialog> {
       Align(
         alignment: Alignment.centerLeft,
         child: OutlinedButton.icon(
-            onPressed: _attach,
+            onPressed: widget.store.canEditEntity(widget.def.id) ? _attach : null,
             icon: const Icon(Icons.attach_file, size: 16),
             label: const Text('Attach file')),
       ),
@@ -323,7 +325,7 @@ class _RecordDialogState extends State<_RecordDialog> {
       Align(
         alignment: Alignment.centerRight,
         child: ElevatedButton(
-          onPressed: () {
+          onPressed: !widget.store.canEditEntity(widget.def.id) ? null : () {
             final t = _comment.text.trim();
             if (t.isEmpty) return;
             widget.store.addComment(widget.def.id, widget.code, t);

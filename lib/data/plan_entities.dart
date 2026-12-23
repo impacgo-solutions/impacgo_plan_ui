@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/reset_password_dialog.dart';
+
 import '../core/utils/formatters.dart';
 import 'erp_map.dart';
 import 'plan_core.dart';
@@ -20,16 +22,22 @@ const kPlants = [
   'Austin Plant (US Assembly)',
 ];
 
+/// One permission column per screen, in sidebar order (see `kNav`).
 const kRbacCols = [
+  'Workspace',
   'Demand Planning',
-  'Supply Planning',
-  'Inventory Planning',
+  'MRP',
+  'Master Schedule',
   'Capacity Planning',
+  'Inventory Planning',
+  'Procurement Planning',
   'Scheduling',
-  'S&OP Scenarios',
   'Exceptions',
+  'Approvals',
+  'Release Tracker',
   'Integration Hub',
-  'Reports',
+  'Planning Settings',
+  'Administration',
 ];
 
 class ItemDef {
@@ -112,7 +120,7 @@ const kLocations = [
 
 const kOwners = ['Anita Deshmukh', 'Vikram Shah', 'Rohan Iyer', 'Meera Nair', 'Sanjay Patil'];
 
-const kRoles = [
+const kBuiltInRoles = [
   'Supply Chain Manager',
   'Demand Planner',
   'Materials Planner',
@@ -121,7 +129,26 @@ const kRoles = [
   'Plant Manager (Read-only)',
 ];
 
+/// The roles a user can be given: built-in ones plus custom roles added under
+/// Administration. Reset when a store is created.
+final kRoles = [...kBuiltInRoles];
+
 // ── helpers ──────────────────────────────────────────────────────────────
+void _setUserStatus(ActionContext c, Rec r, String status) {
+  _s(c).update('users', '${r['code']}', {'status': status}, note: status == 'Active' ? 'Account switched on' : 'Account switched off');
+  c.toast('${r['name']} ${status == 'Active' ? 'switched on' : 'switched off'}.');
+}
+
+/// The demo has no sign-in service: the new password is checked and the reset
+/// is recorded in the audit log, but the password itself is not stored.
+Future<void> _resetPassword(ActionContext c, Rec r) async {
+  final ok = await showDialog<bool>(context: c.context, builder: (_) => ResetPasswordDialog(name: '${r['name']}'));
+  if (ok != true) return;
+  _s(c).audit('Reset password', '${r['name']}', 'Administration');
+  _s(c).touch();
+  c.toast('Password reset for ${r['name']}.');
+}
+
 PlanStore _s(ActionContext c) => c.store as PlanStore;
 
 String capacityStatus(double util) => util >= PlanSettings.overloadPct
@@ -142,6 +169,7 @@ ActionDef _approve(String entity, {String event = '', String target = 'Make', St
       label: label,
       icon: Icons.check,
       primary: true,
+      approval: true,
       visible: (r) => _is(r, 'Pending Approval'),
       run: (c, r) async {
         final def = entityDefs[entity]!;
@@ -157,6 +185,7 @@ ActionDef _reject(String entity) => ActionDef(
       label: 'Reject',
       icon: Icons.close,
       danger: true,
+      approval: true,
       confirm: 'The request returns to the planner as Rejected.',
       visible: (r) => _is(r, 'Pending Approval'),
       run: (c, r) async {
@@ -1314,16 +1343,40 @@ final Map<String, EntityDef> entityDefs = withExtensions({
     prefix: 'U-',
     filters: ['role', 'status'],
     defaults: () => {'role': kRoles[1], 'plant': kPlants[1], 'status': 'Active'},
+    actions: [
+      ActionDef(
+        label: 'Reset password',
+        icon: Icons.lock_reset_rounded,
+        visible: (r) => true,
+        run: (c, r) => _resetPassword(c, r),
+      ),
+      ActionDef(
+        label: 'Switch off',
+        icon: Icons.toggle_on_outlined,
+        confirm: 'This person will not be able to sign in until switched on again.',
+        visible: (r) => r['status'] == 'Active' && r['name'] != 'Anita Deshmukh',
+        run: (c, r) async => _setUserStatus(c, r, 'Inactive'),
+      ),
+      ActionDef(
+        label: 'Switch on',
+        icon: Icons.toggle_off_outlined,
+        visible: (r) => r['status'] == 'Inactive',
+        run: (c, r) async => _setUserStatus(c, r, 'Active'),
+      ),
+    ],
     title: (r) => '${r['name']}',
     subtitle: (r) => '${r['role']}',
-    fields: const [
-      FieldDef('code', 'User ID', inForm: false),
-      FieldDef('name', 'Name', required: true, strong: true, subKey: 'email'),
-      FieldDef('email', 'Work Email', required: true, inTable: false),
+    fields: [
+      const FieldDef('code', 'User ID', inForm: false),
+      const FieldDef('name', 'Name', required: true, strong: true, subKey: 'email'),
+      const FieldDef('email', 'Work Email', required: true, inTable: false),
       FieldDef('role', 'Role', type: FT.select, options: kRoles, required: true),
-      FieldDef('plant', 'Plant', type: FT.select, options: kPlants, required: true),
-      FieldDef('lastLogin', 'Last Sign-in', inForm: false),
-      FieldDef('status', 'Status', type: FT.badge, options: ['Active', 'Inactive']),
+      const FieldDef('mobile', 'Mobile Number', hint: '9876543210'),
+      const FieldDef('password', 'Password', secret: true, required: true, inTable: false, inDetail: false),
+      const FieldDef('confirmPassword', 'Confirm Password', secret: true, required: true, matches: 'password', inTable: false, inDetail: false),
+      const FieldDef('plant', 'Plant', type: FT.select, options: kPlants, required: true),
+      const FieldDef('lastLogin', 'Last Sign-in', inForm: false),
+      const FieldDef('status', 'Status', type: FT.badge, options: ['Active', 'Inactive']),
     ],
   ),
   'workflows': EntityDef(

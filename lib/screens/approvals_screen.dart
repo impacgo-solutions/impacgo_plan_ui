@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_colors.dart';
+import '../data/plan_access.dart';
 import '../data/plan_entities.dart';
 import '../data/plan_store.dart';
 import '../providers/plan_providers.dart';
@@ -11,7 +12,7 @@ import '../widgets/plan/entity_actions.dart';
 import '../widgets/plan/plan_badge.dart';
 import '../widgets/plan/plan_page.dart';
 import '../widgets/plan/plan_tabs.dart';
-import '../widgets/plan/record_dialog.dart';
+import '../widgets/plan/open_todo.dart';
 import '../widgets/section_card.dart';
 
 /// One inbox for every plan waiting on a decision: forecasts, purchase /
@@ -113,7 +114,7 @@ class _InboxState extends State<_Inbox> {
                 const SizedBox.shrink()
               else
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  for (final a in i.def.actions.where((a) => (a.primary || a.danger) && a.visible(i.rec)))
+                  for (final a in i.def.actions.where((a) => (a.primary || a.danger) && a.visible(i.rec) && widget.store.canRun(i.def.id, a.approval)))
                     IconButton(
                       tooltip: a.label,
                       visualDensity: VisualDensity.compact,
@@ -123,10 +124,10 @@ class _InboxState extends State<_Inbox> {
                 ]),
             ],
         ];
-        return AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TableToolbar(
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: TableToolbar(
               searchHint: 'Search requests…',
               onSearchChanged: (v) => setState(() => _q = v),
               filters: [
@@ -138,17 +139,22 @@ class _InboxState extends State<_Inbox> {
                 ),
               ],
             ),
+          ),
+          AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             WmsDataTable(
               headers: ['Type', 'Request', 'Reference', 'Status', if (!widget.history) 'Actions' else ''],
               rows: rows,
               bordered: false,
               pageSize: 15,
               emptyMessage: widget.history ? 'No decided requests yet.' : 'Nothing is waiting for approval.',
-              onRowTap: (i) => showRecordDialog(context, widget.store, items[i].def, '${items[i].rec[items[i].def.codeKey]}'),
+              onRowTap: (i) => openTodo(context, widget.store, items[i].def, '${items[i].rec[items[i].def.codeKey]}'),
               rowDetailsTitle: (i) => items[i].def.titleOf(items[i].rec),
             ),
           ]),
-        );
+          ),
+        ]);
       },
     );
   }

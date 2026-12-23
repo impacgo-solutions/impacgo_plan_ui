@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
+import '../data/plan_access.dart';
 import '../data/plan_core.dart';
 import '../data/plan_store.dart';
 import '../providers/plan_providers.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/plan/open_todo.dart';
 import '../widgets/plan/entity_actions.dart';
 import '../widgets/plan/plan_badge.dart';
 import '../widgets/plan/plan_page.dart';
@@ -32,6 +35,7 @@ class WorkspaceScreen extends ConsumerWidget {
     final failed = s.count('events', where: (e) => e['status'] == 'Failed' || e['status'] == 'Dead Letter' || e['status'] == 'Retry Pending');
 
     return PlanPage(
+      hero: true,
       title: '$greeting, $first',
       subtitle: '${s.company} · ${s.plant}. Here is what needs a planner today.',
       actions: [
@@ -48,21 +52,21 @@ class WorkspaceScreen extends ConsumerWidget {
       ],
       children: [
         statGrid([
-          planStat(Icons.report_problem_outlined, '${s.openShortages}', 'Open material shortages',
+          planStat(Icons.report_problem_outlined, '${s.openShortages}', 'Open material shortages', trend: 'Open',
               color: 'red', tone: s.openShortages > 0 ? StatTone.bad : StatTone.good, onTap: () => goTo(ref, 'mrp', tab: 'Material Shortages')),
-          planStat(Icons.fact_check_outlined, '${pending.length}', 'Approvals waiting',
+          planStat(Icons.fact_check_outlined, '${pending.length}', 'Approvals waiting', trend: 'Pending',
               color: 'amber', tone: pending.isNotEmpty ? StatTone.warning : StatTone.good, onTap: () => goTo(ref, 'approvals')),
-          planStat(Icons.precision_manufacturing_outlined, '$over', 'Overloaded work centres',
+          planStat(Icons.precision_manufacturing_outlined, '$over', 'Overloaded work centres', trend: 'Over limit',
               color: 'purple', tone: over > 0 ? StatTone.bad : StatTone.good, onTap: () => goTo(ref, 'capacity', tab: 'Work Centers')),
-          planStat(Icons.track_changes_outlined, '${accAvg.toStringAsFixed(0)}%', 'Forecast accuracy',
+          planStat(Icons.track_changes_outlined, '${accAvg.toStringAsFixed(0)}%', 'Forecast accuracy', trend: 'Average',
               color: 'green', onTap: () => goTo(ref, 'demand', tab: 'Forecast Accuracy')),
-          planStat(Icons.timer_off_outlined, '${s.countStatus('workOrders', 'Delayed')}', 'Late work orders',
+          planStat(Icons.timer_off_outlined, '${s.countStatus('workOrders', 'Delayed')}', 'Late work orders', trend: 'Delayed',
               color: 'red', tone: s.countStatus('workOrders', 'Delayed') > 0 ? StatTone.bad : StatTone.good, onTap: () => goTo(ref, 'tracker', tab: 'Work Orders')),
-          planStat(Icons.local_shipping_outlined, '${s.countStatus('openPOs', 'Delayed')}', 'Late purchase orders',
+          planStat(Icons.local_shipping_outlined, '${s.countStatus('openPOs', 'Delayed')}', 'Late purchase orders', trend: 'Delayed',
               color: 'amber', tone: s.countStatus('openPOs', 'Delayed') > 0 ? StatTone.warning : StatTone.good, onTap: () => goTo(ref, 'procurement', tab: 'Open POs')),
-          planStat(Icons.rocket_launch_outlined, '${s.count('prodPlans', where: (r) => r['makeStatus'] == 'Approved')}', 'Plans awaiting release',
+          planStat(Icons.rocket_launch_outlined, '${s.count('prodPlans', where: (r) => r['makeStatus'] == 'Approved')}', 'Plans awaiting release', trend: 'Approved',
               color: 'blue', onTap: () => goTo(ref, 'tracker', tab: 'Production Plans')),
-          planStat(Icons.rule_folder_outlined, '${s.countStatus('itemChecks', 'Blocked') + s.countStatus('wcChecks', 'Blocked') + s.countStatus('supplierChecks', 'Blocked')}', 'Master-data blockers',
+          planStat(Icons.rule_folder_outlined, '${s.countStatus('itemChecks', 'Blocked') + s.countStatus('wcChecks', 'Blocked') + s.countStatus('supplierChecks', 'Blocked')}', 'Master-data blockers', trend: 'Blocked',
               color: 'purple', tone: (s.countStatus('itemChecks', 'Blocked') + s.countStatus('wcChecks', 'Blocked') + s.countStatus('supplierChecks', 'Blocked')) > 0 ? StatTone.bad : StatTone.good),
         ]),
         TwoColLayout(
@@ -152,13 +156,13 @@ class _ApprovalsCard extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         CardHeader(title: 'Waiting for your decision', hint: '${items.length} pending', onTap: () => goTo(ref, 'approvals')),
         if (items.isEmpty)
-          Padding(padding: const EdgeInsets.all(24), child: Text('Nothing is waiting. You are all caught up.', style: TextStyle(color: AppColors.textSoft)))
+          const EmptyState(message: 'Nothing is waiting. You are all caught up.', compact: true)
         else
           for (final i in items.take(5))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: LayoutBuilder(builder: (c, box) {
-                final actions = [for (final a in i.def.actions.where((a) => (a.primary || a.danger) && a.visible(i.rec))) a];
+                final actions = [for (final a in i.def.actions.where((a) => (a.primary || a.danger) && a.visible(i.rec) && store.canRun(i.def.id, a.approval))) a];
                 final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(i.def.titleOf(i.rec), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
@@ -173,7 +177,16 @@ class _ApprovalsCard extends ConsumerWidget {
                       icon: Icon(a.icon, size: 20, color: a.danger ? AppColors.red : AppColors.green),
                     ),
                 ]);
-                return Row(children: [Expanded(child: info), btns]);
+                return Row(children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => openTodo(context, store, i.def, '${i.rec[i.def.codeKey]}'),
+                      child: info,
+                    ),
+                  ),
+                  btns,
+                  Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textFaint),
+                ]);
               }),
             ),
         const SizedBox(height: 6),
@@ -193,7 +206,7 @@ class _ShortagesCard extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         CardHeader(title: 'Critical material shortages', hint: '${store.openShortages} open', onTap: () => goTo(ref, 'mrp', tab: 'Material Shortages')),
         if (open.isEmpty)
-          Padding(padding: const EdgeInsets.all(24), child: Text('Every requirement is covered.', style: TextStyle(color: AppColors.textSoft)))
+          const EmptyState(message: 'Every requirement is covered.', compact: true)
         else
           for (final r in open)
             InkWell(
@@ -295,7 +308,7 @@ class _UpcomingCard extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const CardHeader(title: 'Coming up'),
         if (events.isEmpty)
-          Padding(padding: const EdgeInsets.all(24), child: Text('No upcoming events.', style: TextStyle(color: AppColors.textSoft)))
+          const EmptyState(message: 'No upcoming events.', compact: true)
         else
           for (final e in events.take(5))
             Padding(

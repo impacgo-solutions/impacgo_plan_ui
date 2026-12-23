@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/plan_access.dart';
 import '../../data/plan_core.dart';
 import '../../data/plan_store.dart';
 import '../confirm_dialog.dart';
@@ -14,6 +15,10 @@ Future<void> runPlanAction(
   ActionDef action,
   Rec rec,
 ) async {
+  if (!store.canRun(def.id, action.approval)) {
+    ToastService.error(context, store.deniedMessage(def.id));
+    return;
+  }
   if (action.confirm != null) {
     final ok = action.danger
         ? await confirmDestructive(context,
@@ -46,6 +51,14 @@ Future<bool> _confirm(BuildContext context, String title, String message) async 
 
 /// Deletes [rec] after confirmation.
 Future<bool> deletePlanRecord(BuildContext context, PlanStore store, EntityDef def, Rec rec) async {
+  if (!store.canEditEntity(def.id)) {
+    ToastService.error(context, store.deniedMessage(def.id));
+    return false;
+  }
+  if (def.id == 'users' && rec['name'] == store.userName) {
+    ToastService.error(context, 'You cannot delete your own account.');
+    return false;
+  }
   final ok = await confirmDestructive(
     context,
     title: 'Delete ${def.singular}',
