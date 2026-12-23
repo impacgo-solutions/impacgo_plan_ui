@@ -117,7 +117,7 @@ class CardHeader extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 12),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width >= 700 ? 380 : 220),
                 child: Text(
                   hint!,
                   maxLines: 1,

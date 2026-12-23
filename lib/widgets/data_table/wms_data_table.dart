@@ -116,7 +116,7 @@ class _WmsDataTableState extends State<WmsDataTable> {
   // real rendered table (never a second copy of the rows -- cells may hold
   // focusable inputs), and the pinned row sits inside the same horizontal
   // scroll view, so it always lines up with the columns and moves with them.
-  static const double _columnSpacing = 28;
+  static const double _columnSpacing = 18;
   static const double _horizontalMargin = 16;
   final GlobalKey _tableKey = GlobalKey();
   final ValueNotifier<double> _stickyOffset = ValueNotifier(0);

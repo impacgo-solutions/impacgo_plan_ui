@@ -7,8 +7,9 @@ import '../providers/plan_providers.dart';
 import '../providers/theme_notifier.dart';
 import 'global_search.dart';
 import 'notification_panel.dart';
+import 'portal_back_button.dart';
 import 'plan_nav.dart';
-import 'sidebar.dart' show confirmAndLogout, showScopeDialog;
+import 'sidebar.dart' show confirmAndLogout, confirmAndLogoutAllDevices, showMyProfile, showScopeDialog;
 
 double _btn(BuildContext c) => c.isPhone ? 34 : 36;
 
@@ -45,6 +46,8 @@ class PlanTopBar extends ConsumerWidget implements PreferredSizeWidget {
       ),
       child: Row(
         children: [
+          PortalBackButton(compact: showMenuButton),
+          const SizedBox(width: 10),
           if (showMenuButton)
             Builder(
               builder: (c) => IconButton(
@@ -54,12 +57,8 @@ class PlanTopBar extends ConsumerWidget implements PreferredSizeWidget {
               ),
             ),
           if (!showMenuButton) ...[
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 420), child: GlobalSearchBar()),
-              ),
-            ),
+            // Fills the bar up to the buttons, as the live HRMS does.
+            const Expanded(child: GlobalSearchBar(shortcut: true)),
             const SizedBox(width: 14),
           ] else ...[
             const SizedBox(width: 4),
@@ -133,18 +132,25 @@ class PlanTopBar extends ConsumerWidget implements PreferredSizeWidget {
               onSelected: (v) {
                 if (v == 'logout') confirmAndLogout(context, ref);
                 if (v == 'scope') showScopeDialog(context, ref);
+                if (v == 'profile') showMyProfile(context, ref);
+                if (v == 'logoutAll') confirmAndLogoutAllDevices(context, ref);
                 if (v == 'settings') go('settings');
               },
               itemBuilder: (_) => [
                 const PopupMenuItem(
+                  value: 'profile',
+                  height: 40,
+                  child: Row(children: [Icon(Icons.person_outline_rounded, size: 18), SizedBox(width: 10), Flexible(child: Text('My Profile', overflow: TextOverflow.ellipsis))]),
+                ),
+                const PopupMenuItem(
                   value: 'scope',
                   height: 40,
-                  child: Row(children: [Icon(Icons.swap_horiz_rounded, size: 18), SizedBox(width: 10), Text('Switch company / plant')]),
+                  child: Row(children: [Icon(Icons.swap_horiz_rounded, size: 18), SizedBox(width: 10), Flexible(child: Text('Switch company / plant', overflow: TextOverflow.ellipsis))]),
                 ),
                 const PopupMenuItem(
                   value: 'settings',
                   height: 40,
-                  child: Row(children: [Icon(Icons.tune_rounded, size: 18), SizedBox(width: 10), Text('Planning settings')]),
+                  child: Row(children: [Icon(Icons.tune_rounded, size: 18), SizedBox(width: 10), Flexible(child: Text('Planning settings', overflow: TextOverflow.ellipsis))]),
                 ),
                 const PopupMenuDivider(height: 8),
                 PopupMenuItem(
@@ -155,6 +161,11 @@ class PlanTopBar extends ConsumerWidget implements PreferredSizeWidget {
                     const SizedBox(width: 10),
                     Text('Log Out', style: TextStyle(color: AppColors.red)),
                   ]),
+                ),
+                const PopupMenuItem(
+                  value: 'logoutAll',
+                  height: 40,
+                  child: Row(children: [Icon(Icons.devices_other_rounded, size: 18), SizedBox(width: 10), Flexible(child: Text('Log out of all devices', overflow: TextOverflow.ellipsis))]),
                 ),
               ],
               child: Container(
@@ -331,6 +342,7 @@ class _AccountSheet extends ConsumerWidget {
               ]),
               const SizedBox(height: 18),
               group([
+                tile(Icons.person_outline_rounded, 'My Profile', () => then(() => showMyProfile(outer, ref))),
                 tile(Icons.swap_horiz_rounded, '${store.company} · ${store.plant}', () => then(() => showScopeDialog(outer, ref))),
                 tile(Icons.fact_check_outlined, 'Approvals', () => then(() => goTo(ref, 'approvals')), count: store.pendingApprovals().length),
                 tile(Icons.notifications_none_rounded, 'Notifications', () => then(() => showNotificationPanel(outer, ref)), count: store.unreadNotifications),
@@ -351,6 +363,12 @@ class _AccountSheet extends ConsumerWidget {
                 onPressed: () => then(() => confirmAndLogout(outer, ref)),
                 icon: const Icon(Icons.logout_rounded, size: 18),
                 label: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: () => then(() => confirmAndLogoutAllDevices(outer, ref)),
+                icon: const Icon(Icons.devices_other_rounded, size: 18),
+                label: const Text('Log out of all devices'),
               ),
             ],
           ),

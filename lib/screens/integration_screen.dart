@@ -71,7 +71,7 @@ class IntegrationScreen extends ConsumerWidget {
         PlanTabs(viewId: 'integration', specs: [
           PlanTabSpec('Overview', (_) => _Overview(store: s)),
           entityTabSpec(s, 'events', 'Event Monitor', badge: retry + dead),
-          entityTabSpec(s, 'contracts', 'Data Contracts'),
+          entityTabSpec(s, 'contracts', 'Data Contracts', addLabel: 'Add Contract'),
           entityTabSpec(s, 'recon', 'Reconciliation', badge: recon),
           entityTabSpec(s, 'connections', 'Connections'),
           entityTabSpec(s, 'syncJobs', 'Sync Jobs'),
@@ -94,10 +94,22 @@ class _Overview extends StatelessWidget {
         hint: 'Calls out and reads in',
         child: LayoutBuilder(builder: (c, box) {
           final cols = box.maxWidth >= 1000 ? 3 : (box.maxWidth >= 620 ? 2 : 1);
-          final w = (box.maxWidth - 14 * (cols - 1)) / cols;
-          return Wrap(spacing: 14, runSpacing: 14, children: [
-            for (final sys in _systems)
-              SizedBox(width: w, child: _SystemCard(sys: sys, events: events)),
+          // Row by row, so the cards in a row are all the same height.
+          return Column(children: [
+            for (var r = 0; r < _systems.length; r += cols)
+              Padding(
+                padding: EdgeInsets.only(top: r == 0 ? 0 : 14),
+                child: IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (var k = 0; k < cols; k++) ...[
+                      if (k > 0) const SizedBox(width: 14),
+                      Expanded(
+                        child: r + k < _systems.length ? _SystemCard(sys: _systems[r + k], events: events) : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
           ]);
         }),
       ),

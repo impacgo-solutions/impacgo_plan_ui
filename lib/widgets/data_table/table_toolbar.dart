@@ -127,11 +127,8 @@ class TableToolbar extends StatelessWidget {
     final activeFilters = filters.where((f) => f.showChip && f.value != f.options.first).toList();
     final range = dateRange;
     final rangeChip = range?.chipLabel;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
+    return SizedBox(
+      width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -109,7 +109,7 @@ class _Overview extends StatelessWidget {
                   ]);
                 }
                 return Row(children: [
-                  SizedBox(width: 200, child: name),
+                  SizedBox(width: 280, child: name),
                   const SizedBox(width: 16),
                   Expanded(child: bar),
                   const SizedBox(width: 16),

@@ -15,7 +15,11 @@ class TabToolbar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 16),
       child: LayoutBuilder(
         builder: (context, c) {
-          final actionRow = Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: actions);
+          // Without the extra tap padding the buttons line up with the filters.
+          final actionRow = Theme(
+            data: Theme.of(context).copyWith(materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: actions),
+          );
           if (c.maxWidth < 640) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

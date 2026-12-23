@@ -51,11 +51,13 @@ class PageHeader extends StatelessWidget {
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: _titleBlock(24, 14)),
+                  Expanded(child: _titleBlock(24, 14)),
                   if (actions.isNotEmpty) ...[
                     const SizedBox(width: AppTheme.space2),
-                    Expanded(
-                      flex: 2,
+                    // Only as wide as the buttons need, so the title and
+                    // subtitle get the rest of the row.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.5),
                       child: _iconActionTheme(
                         Wrap(
                           alignment: WrapAlignment.end,
@@ -93,7 +95,7 @@ class PageHeader extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
+                constraints: const BoxConstraints(maxWidth: 860),
                 child: Text(
                   subtitle!,
                   // Phones (the 13 px stacked layout): at most two lines.

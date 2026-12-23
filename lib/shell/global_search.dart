@@ -19,8 +19,9 @@ class _Hit {
 /// opens the exact record on its own screen.
 class GlobalSearchBar extends ConsumerStatefulWidget {
   final bool autofocus;
+  final bool shortcut;
   final VoidCallback? onOpened;
-  const GlobalSearchBar({super.key, this.autofocus = false, this.onOpened});
+  const GlobalSearchBar({super.key, this.autofocus = false, this.shortcut = false, this.onOpened});
 
   @override
   ConsumerState<GlobalSearchBar> createState() => _GlobalSearchBarState();
@@ -106,7 +107,14 @@ class _GlobalSearchBarState extends ConsumerState<GlobalSearchBar> {
                       child: hits.isEmpty
                           ? Padding(
                               padding: const EdgeInsets.all(16),
-                              child: Text('No matching records.', style: TextStyle(color: AppColors.textSoft, fontSize: 13)),
+                              child: Row(children: [
+                                Icon(Icons.search_off_rounded, size: 18, color: AppColors.textFaint),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text('No results for "${_q.trim()}"',
+                                      style: TextStyle(color: AppColors.textSoft, fontSize: 13)),
+                                ),
+                              ]),
                             )
                           : ConstrainedBox(
                               constraints: const BoxConstraints(maxHeight: 420),
@@ -155,6 +163,8 @@ class _GlobalSearchBarState extends ConsumerState<GlobalSearchBar> {
             key: _fieldKey,
             child: AppSearchField(
               controller: _ctl,
+              autofocus: widget.autofocus,
+              shortcut: widget.shortcut,
               hintText: 'Search items, work centres, POs, events…',
               onChanged: (v) {
                 setState(() => _q = v);

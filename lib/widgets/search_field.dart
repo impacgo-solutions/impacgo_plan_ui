@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/app_colors.dart';
 
@@ -17,6 +18,12 @@ class AppSearchField extends StatefulWidget {
   /// a refresh); ignored when [controller] is given.
   final String? initialValue;
 
+  /// Puts the cursor in the box as soon as it appears.
+  final bool autofocus;
+
+  /// Ctrl+K / Cmd+K jumps to this box, and it shows that hint while idle.
+  final bool shortcut;
+
   const AppSearchField({
     super.key,
     required this.hintText,
@@ -24,6 +31,8 @@ class AppSearchField extends StatefulWidget {
     this.controller,
     this.width,
     this.initialValue,
+    this.autofocus = false,
+    this.shortcut = false,
   });
 
   @override
@@ -41,12 +50,22 @@ class _AppSearchFieldState extends State<AppSearchField> {
     super.initState();
     _focusNode.addListener(() => setState(() => _focused = _focusNode.hasFocus));
     _controller.addListener(_onTextChanged);
+    if (widget.shortcut) HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.keyK) return false;
+    final keys = HardwareKeyboard.instance;
+    if (!(keys.isControlPressed || keys.isMetaPressed) || !mounted) return false;
+    _focusNode.requestFocus();
+    return true;
   }
 
   void _onTextChanged() => setState(() {});
 
   @override
   void dispose() {
+    if (widget.shortcut) HardwareKeyboard.instance.removeHandler(_onKey);
     _focusNode.dispose();
     _controller.removeListener(_onTextChanged);
     if (widget.controller == null) _controller.dispose();
@@ -94,6 +113,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
               child: TextField(
                 controller: _controller,
                 focusNode: _focusNode,
+                autofocus: widget.autofocus,
                 onChanged: widget.onChanged,
                 decoration: InputDecoration(
                   isDense: true,
@@ -113,6 +133,19 @@ class _AppSearchFieldState extends State<AppSearchField> {
                 child: Padding(
                   padding: const EdgeInsets.all(2),
                   child: Icon(Icons.close_rounded, size: 16, color: AppColors.textFaint),
+                ),
+              )
+            else if (widget.shortcut && !_focused)
+              ExcludeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text('Ctrl K',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textFaint)),
                 ),
               ),
           ],
